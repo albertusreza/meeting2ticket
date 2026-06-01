@@ -64,8 +64,9 @@ def main() -> None:
         print("meeting2ticket: no notes provided", file=sys.stderr)
         sys.exit(2)
 
-    print(f"\n  Extracting action items via Claude...\n")
-    items = extract(notes, cfg.anthropic_api_key)
+    provider_label = cfg.llm.provider.capitalize()
+    print(f"\n  Extracting action items via {provider_label} ({cfg.llm.model})...\n")
+    items = extract(notes, cfg.llm)
 
     if not items:
         print("  No action items found in these notes.")

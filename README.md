@@ -37,7 +37,11 @@ $ meeting2ticket notes.txt
 ## Install
 
 ```bash
+# Claude (default)
 pip install meeting2ticket
+
+# OpenAI or OpenRouter
+pip install 'meeting2ticket[openai]'
 ```
 
 ## Setup
@@ -45,28 +49,44 @@ pip install meeting2ticket
 Create `~/.meeting2ticket.toml`:
 
 ```toml
-# "linear" or "jira"
+# Ticket platform: "linear" or "jira"
 platform = "linear"
 
-[claude]
-api_key = "sk-ant-..."
+# LLM provider: "claude" (default) | "openai" | "openrouter"
+[llm]
+provider  = "claude"
+api_key   = "sk-ant-..."          # or ANTHROPIC_API_KEY / OPENAI_API_KEY / OPENROUTER_API_KEY
+# model = "claude-sonnet-4-6"     # optional — sensible default per provider
 
 [linear]
 api_key = "lin_api_..."
-team_id = "your-team-id"   # find at linear.app/settings/api
+team_id = "your-team-id"          # linear.app/settings/api
 
 [jira]
-url = "https://yourcompany.atlassian.net"
-email = "you@company.com"
-api_token = "your-jira-api-token"
+url         = "https://yourcompany.atlassian.net"
+email       = "you@company.com"
+api_token   = "your-jira-api-token"
 project_key = "ENG"
 ```
 
-Or use environment variables:
+### Provider defaults
+
+| Provider | Default model |
+|---|---|
+| `claude` | `claude-sonnet-4-6` |
+| `openai` | `gpt-4o` |
+| `openrouter` | `openai/gpt-4o` |
+
+Override the model with `model = "..."` in `[llm]` or `export MEETING2TICKET_MODEL=...`.
+
+### Environment variables (no config file needed)
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...
 export MEETING2TICKET_PLATFORM=linear
+export MEETING2TICKET_LLM=claude        # or openai / openrouter
+export ANTHROPIC_API_KEY=sk-ant-...     # Claude
+export OPENAI_API_KEY=sk-...            # OpenAI
+export OPENROUTER_API_KEY=sk-or-...     # OpenRouter
 export LINEAR_API_KEY=lin_api_...
 export LINEAR_TEAM_ID=your-team-id
 ```

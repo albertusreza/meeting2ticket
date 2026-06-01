@@ -2,7 +2,14 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-import anthropic
+import anthropic as anthropic_sdk
+
+try:
+    from openai import OpenAI
+except ImportError:
+    OpenAI = None  # type: ignore
+
+from .config import LLMConfig
 
 _SYSTEM = """\
 You are an expert at reading meeting notes and extracting actionable tickets.
@@ -16,6 +23,10 @@ Return ONLY a JSON array of these objects. No prose, no markdown fences, just th
 If there are no action items, return an empty array [].
 """
 
+_USER_TMPL = "Meeting notes:\n\n{notes}"
+
+_OPENROUTER_BASE = "https://openrouter.ai/api/v1"
+
 
 @dataclass
 class ActionItem:
@@ -25,16 +36,14 @@ class ActionItem:
     priority: str
 
 
-def extract(notes: str, api_key: str) -> list[ActionItem]:
-    client = anthropic.Anthropic(api_key=api_key)
-    message = client.messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=2048,
-        system=_SYSTEM,
-        messages=[{"role": "user", "content": f"Meeting notes:\n\n{notes}"}],
-    )
-    raw = message.content[0].text.strip()
-    items = json.loads(raw)
+def _parse(raw: str) -> list[ActionItem]:
+    # Strip accidental markdown fences if the model ignores instructions
+    text = raw.strip()
+    if text.startswith("```"):
+        text = "\n".join(text.splitlines()[1:])
+    if text.endswith("```"):
+        text = "\n".join(text.splitlines()[:-1])
+    items = json.loads(text.strip())
     return [
         ActionItem(
             title=i["title"],
@@ -44,3 +53,46 @@ def extract(notes: str, api_key: str) -> list[ActionItem]:
         )
         for i in items
     ]
+
+
+def _extract_claude(notes: str, cfg: LLMConfig) -> list[ActionItem]:
+    client = anthropic_sdk.Anthropic(api_key=cfg.api_key)
+    message = client.messages.create(
+        model=cfg.model,
+        max_tokens=2048,
+        system=_SYSTEM,
+        messages=[{"role": "user", "content": _USER_TMPL.format(notes=notes)}],
+    )
+    return _parse(message.content[0].text)
+
+
+def _extract_openai_compat(notes: str, cfg: LLMConfig, base_url: str | None = None) -> list[ActionItem]:
+    if OpenAI is None:
+        raise ImportError(
+            "openai package is required for OpenAI/OpenRouter. "
+            "Run: pip install 'meeting2ticket[openai]'"
+        )
+    kwargs: dict = {"api_key": cfg.api_key}
+    if base_url:
+        kwargs["base_url"] = base_url
+    client = OpenAI(**kwargs)
+    response = client.chat.completions.create(
+        model=cfg.model,
+        max_tokens=2048,
+        messages=[
+            {"role": "system", "content": _SYSTEM},
+            {"role": "user", "content": _USER_TMPL.format(notes=notes)},
+        ],
+    )
+    return _parse(response.choices[0].message.content or "[]")
+
+
+def extract(notes: str, cfg: LLMConfig) -> list[ActionItem]:
+    if cfg.provider == "claude":
+        return _extract_claude(notes, cfg)
+    elif cfg.provider == "openai":
+        return _extract_openai_compat(notes, cfg)
+    elif cfg.provider == "openrouter":
+        return _extract_openai_compat(notes, cfg, base_url=_OPENROUTER_BASE)
+    else:
+        raise ValueError(f"Unknown LLM provider: {cfg.provider}")

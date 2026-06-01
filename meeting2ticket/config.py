@@ -16,6 +16,14 @@ except ImportError:
 CONFIG_PATH = Path.home() / ".meeting2ticket.toml"
 
 _PLATFORM_ENV = "MEETING2TICKET_PLATFORM"
+_LLM_ENV = "MEETING2TICKET_LLM"
+
+# Default models per provider
+_DEFAULT_MODELS = {
+    "claude": "claude-sonnet-4-6",
+    "openai": "gpt-4o",
+    "openrouter": "openai/gpt-4o",
+}
 
 
 @dataclass
@@ -33,9 +41,16 @@ class JiraConfig:
 
 
 @dataclass
+class LLMConfig:
+    provider: str   # "claude" | "openai" | "openrouter"
+    api_key: str
+    model: str
+
+
+@dataclass
 class Config:
     platform: str          # "linear" | "jira"
-    anthropic_api_key: str
+    llm: LLMConfig
     linear: LinearConfig | None = None
     jira: JiraConfig | None = None
 
@@ -68,11 +83,44 @@ def load() -> Config:
     if platform not in ("linear", "jira"):
         _die(f"platform must be 'linear' or 'jira', got '{platform}'")
 
-    anthropic_key = (
-        os.environ.get("ANTHROPIC_API_KEY")
-        or raw.get("claude", {}).get("api_key")
-        or _die("Set ANTHROPIC_API_KEY env var or [claude] api_key in config")
+    # --- LLM provider ---
+    provider = (
+        os.environ.get(_LLM_ENV)
+        or raw.get("llm", {}).get("provider")
+        or "claude"
+    ).lower()
+    if provider not in _DEFAULT_MODELS:
+        _die(f"llm.provider must be 'claude', 'openai', or 'openrouter', got '{provider}'")
+
+    default_model = _DEFAULT_MODELS[provider]
+
+    if provider == "claude":
+        llm_key = (
+            os.environ.get("ANTHROPIC_API_KEY")
+            or raw.get("llm", {}).get("api_key")
+            or raw.get("claude", {}).get("api_key")  # legacy key
+            or _die("Set ANTHROPIC_API_KEY env var or [llm] api_key in config")
+        )
+    elif provider == "openai":
+        llm_key = (
+            os.environ.get("OPENAI_API_KEY")
+            or raw.get("llm", {}).get("api_key")
+            or _die("Set OPENAI_API_KEY env var or [llm] api_key in config")
+        )
+    else:  # openrouter
+        llm_key = (
+            os.environ.get("OPENROUTER_API_KEY")
+            or raw.get("llm", {}).get("api_key")
+            or _die("Set OPENROUTER_API_KEY env var or [llm] api_key in config")
+        )
+
+    llm_model = (
+        os.environ.get("MEETING2TICKET_MODEL")
+        or raw.get("llm", {}).get("model")
+        or default_model
     )
+
+    llm_cfg = LLMConfig(provider=provider, api_key=llm_key, model=llm_model)
 
     linear_cfg = None
     jira_cfg = None
@@ -104,7 +152,7 @@ def load() -> Config:
 
     return Config(
         platform=platform,
-        anthropic_api_key=anthropic_key,
+        llm=llm_cfg,
         linear=linear_cfg,
         jira=jira_cfg,
     )

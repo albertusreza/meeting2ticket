@@ -23,7 +23,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+openai = ["openai>=1.0.0"]
+dev = ["pytest", "openai>=1.0.0"]
 
 [project.scripts]
 meeting2ticket = "meeting2ticket.cli:main"
