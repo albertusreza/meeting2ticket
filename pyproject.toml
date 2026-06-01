@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meeting2ticket"
+version = "0.1.0"
+description = "Turn meeting notes into Linear or Jira tickets using Claude"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+keywords = ["cli", "linear", "jira", "meetings", "productivity", "claude", "ai"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+]
+dependencies = [
+    "anthropic>=0.25.0",
+    "tomli>=2.0.0; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+meeting2ticket = "meeting2ticket.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/yourusername/meeting2ticket"
+Issues = "https://github.com/yourusername/meeting2ticket/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["meeting2ticket*"]
